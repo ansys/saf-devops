@@ -26,15 +26,6 @@ inputs:
     description: "Python version to use."
     required: true
     type: string
-  poetry-version:
-    description: "Poetry version to use."
-    required: true
-    type: string
-  poetry-install-args:
-    description: Additional arguments to pass to the `poetry install` command.
-    default: ''
-    required: false
-    type: string
   upgrade-pip:
     description: "Whether to upgrade pip before installing dependencies."
     required: false
@@ -45,25 +36,10 @@ inputs:
     required: false
     type: string
     default: "none"
-  poetry-parent-directory:
-    description: "Parent directory for the poetry project."
+  working-directory:
+    description: "Working directory of the project."
     type: string
     default: '.'
-  poetry-plugin-export-version:
-    description: "Specific version for poetry-plugin-export."
-    required: false
-    type: string
-    default: "1.9.0"
-  skip-install:
-    description: "Whether to skip the installation of dependencies."
-    required: false
-    default: "false"
-    type: boolean
-  checkout:
-    description: "Whether to checkout the repository."
-    required: false
-    default: "true"
-    type: boolean
   requirements-file:
     description: "Path to the requirements file."
     required: false
@@ -73,74 +49,41 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Checkout repository
-      if: ${{ inputs.checkout == 'true' }}
-      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      with:
-        persist-credentials: false
-
-    - uses: ansys/saf-devops/prepare-python-environment@v1
-      if: ${{ inputs.skip-install != 'true' }}
-      id: prepare-python-environment
-      with:
-        python-version: ${{ inputs.python-version }}
-        poetry-version: ${{ inputs.poetry-version }}
-        poetry-install-args: ""
-        python-project-path: ${{ inputs.poetry-parent-directory }}
-
-    - name: Upgrade pip
-      if: ${{ inputs.upgrade-pip == 'true' && inputs.skip-install != 'true' }}
-      working-directory: ${{ inputs.poetry-parent-directory }}
-      shell: bash
-      env:
-        PYTHON_CMD: ${{ steps.prepare-python-environment.outputs.python-cmd }}
-      run: ${PYTHON_CMD} -m pip install --upgrade pip
-
-    - name: Install poetry export plugin and export dependencies
-      if: ${{ inputs.skip-install != 'true' }}
-      shell: bash
-      working-directory: ${{ inputs.poetry-parent-directory }}
-      env:
-        POETRY_CMD: ${{ steps.prepare-python-environment.outputs.poetry-cmd }}
-        POETRY_INSTALL_ARGS: ${{ inputs.poetry-install-args }}
-        POETRY_PLUGIN_EXPORT_VERSION: ${{ inputs.poetry-plugin-export-version }}
-        REQUIREMENTS_FILE: ${{ inputs.requirements-file }}
-      run: |
-        ${POETRY_CMD} self add poetry-plugin-export@${POETRY_PLUGIN_EXPORT_VERSION}
-        ${POETRY_CMD} export -f requirements.txt --output ${REQUIREMENTS_FILE} ${POETRY_INSTALL_ARGS} --without-hashes
-
     - name: Install uv
       uses: astral-sh/setup-uv@ed21f2f24f8dd64503750218de024bcf64c7250a # v7.1.5
       with:
         ignore-empty-workdir: true
         cache-dependency-glob: '${{ github.action_path}}/requirements.txt'
+        python-version: ${{ inputs.python-version }}
 
     - name: Install safety
       shell: bash
       env:
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/.venv_safety
+        PYTHON_VERSION: ${{ inputs.python-version }}
       run: |
-        uv venv "${UV_PROJECT_ENVIRONMENT}" --python 3.12
+        uv venv "${UV_PROJECT_ENVIRONMENT}" --python "${PYTHON_VERSION}"
         uv pip install --python "${UV_PROJECT_ENVIRONMENT}/bin/python" -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: Run safety
       shell: bash
-      working-directory: ${{ inputs.poetry-parent-directory }}
+      working-directory: ${{ inputs.working-directory }}
       env:
-        POLICY_FILE_ARG: ${{ hashFiles('.safety-ignore.yml') && '.safety-ignore.yml'
-          || format('{0}/default_policy.yml', github.action_path) }}
+        POLICY_FILE_ARG: ${{ hashFiles('.safety-ignore.yml') && format('{0}/.safety-ignore.yml',
+          github.workspace) || format('{0}/default_policy.yml', github.action_path)
+          }}
         REPORT_FILE: info_safety.json
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/.venv_safety
         DEPENDENCIES_FILE: ${{ inputs.requirements-file }}
       run: |
-        ${UV_PROJECT_ENVIRONMENT}/bin/safety check -o bare --policy-file ${POLICY_FILE_ARG} --save-json ${REPORT_FILE} --continue-on-error -r "${DEPENDENCIES_FILE}" 2>&1 \
+        ${UV_PROJECT_ENVIRONMENT}/bin/safety check -o bare --policy-file "${POLICY_FILE_ARG}" --save-json ${REPORT_FILE} --continue-on-error -r "${DEPENDENCIES_FILE}" 2>&1 \
           | grep -v -E '^\+==|^$|DEPRECATED:.*has been DEPRECATED|encourage switching to the new'
       continue-on-error: true
 
     - name: Analyze results and fail if vulnerabilities exceed the maximum allowed
         severity
       shell: bash
-      working-directory: ${{ inputs.poetry-parent-directory }}
+      working-directory: ${{ inputs.working-directory }}
       env:
         REPORT_FILE: info_safety.json
         MAX_ALLOWED_SEVERITY: ${{ inputs.max-allowed-severity }}
@@ -151,7 +94,7 @@ runs:
     - name: Remove report file
       shell: bash
       if: always()
-      working-directory: ${{ inputs.poetry-parent-directory }}
+      working-directory: ${{ inputs.working-directory }}
       env:
         REPORT_FILE: info_safety.json
       run: |
