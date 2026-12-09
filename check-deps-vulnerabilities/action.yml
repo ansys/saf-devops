@@ -69,8 +69,9 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        POLICY_FILE_ARG: ${{ hashFiles('.safety-ignore.yml') && format('{0}/.safety-ignore.yml', github.workspace)
-          || format('{0}/default_policy.yml', github.action_path) }}
+        POLICY_FILE_ARG: ${{ hashFiles('.safety-ignore.yml') && format('{0}/.safety-ignore.yml',
+          github.workspace) || format('{0}/default_policy.yml', github.action_path)
+          }}
         REPORT_FILE: info_safety.json
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/.venv_safety
         DEPENDENCIES_FILE: ${{ inputs.requirements-file }}
