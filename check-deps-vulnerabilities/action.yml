@@ -69,13 +69,13 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        POLICY_FILE_ARG: ${{ hashFiles('.safety-ignore.yml') && '.safety-ignore.yml'
+        POLICY_FILE_ARG: ${{ hashFiles('.safety-ignore.yml') && format('{0}/.safety-ignore.yml', github.workspace)
           || format('{0}/default_policy.yml', github.action_path) }}
         REPORT_FILE: info_safety.json
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/.venv_safety
         DEPENDENCIES_FILE: ${{ inputs.requirements-file }}
       run: |
-        ${UV_PROJECT_ENVIRONMENT}/bin/safety check -o bare --policy-file ${$GITHUB_WORKSPACE}/${POLICY_FILE_ARG} --save-json ${REPORT_FILE} --continue-on-error -r "${DEPENDENCIES_FILE}" 2>&1 \
+        ${UV_PROJECT_ENVIRONMENT}/bin/safety check -o bare --policy-file "${POLICY_FILE_ARG}" --save-json ${REPORT_FILE} --continue-on-error -r "${DEPENDENCIES_FILE}" 2>&1 \
           | grep -v -E '^\+==|^$|DEPRECATED:.*has been DEPRECATED|encourage switching to the new'
       continue-on-error: true
 
