@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.1](https://github.com/ansys/saf-devops/compare/v1.5.0...v1.5.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* Fix policy file location ([3d808b0](https://github.com/ansys/saf-devops/commit/3d808b03073f992bf57262f5247d6705170abef4))
+* Fix policy file location ([7c6d0bd](https://github.com/ansys/saf-devops/commit/7c6d0bd09d83219b44312a109dc339bc8500e39e))
+* Fix policy file location ([#36](https://github.com/ansys/saf-devops/issues/36)) ([a49496b](https://github.com/ansys/saf-devops/commit/a49496b319fb5d2ab256885fa193eb04bfda629c))
+
 ## [1.5.0](https://github.com/ansys/saf-devops/compare/v1.4.0...v1.5.0) (2026-11-19)
 
 
